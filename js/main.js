@@ -111,7 +111,8 @@ class Game {
     const q = this.q, dpr = window.devicePixelRatio || 1, coarse = matchMedia("(pointer: coarse)").matches;
     const cap = q === "low" ? Math.min(dpr, 1) : q === "med" ? Math.min(dpr, coarse ? 1.5 : 1.75) : Math.min(dpr, coarse ? 1.75 : 2);   // 먼 곳을 덜 그리는 만큼 해상도를 올림 (높음: 휴대폰은 1.75배)
     const fw = coarse && this.session && this.session.cfg.mode === "fleetwar";   // 휴대폰 함대전: 그릴 것이 많아 픽셀 비율 1.2 까지
-    const pr = Math.max(0.5, Math.min(cap, fw ? 1.2 : 9, hdWants() && coarse ? 1.5 : 9) * (this.dprScale || 1));   // 실사 + 휴대폰: 픽셀 비율 1.5 까지
+    const tb = this._tb ? (coarse ? 1.2 : 9) : 9;   // 육각 전투판: 휴대폰은 1.2 까지, 끊기면 tbS 만큼 더 낮춘다
+    const pr = Math.max(0.5, Math.min(cap, fw ? 1.2 : 9, tb, hdWants() && coarse ? 1.5 : 9) * (this._tb ? this._tbS || 1 : this.dprScale || 1));   // 실사 + 휴대폰: 픽셀 비율 1.5 까지
     if (Math.abs(this.renderer.getPixelRatio() - pr) > 0.01) { this.renderer.setPixelRatio(pr); this.resize(); }
   }
 
@@ -280,6 +281,14 @@ class Game {
     } else a.good = 0;
   }
 
+  // 육각 전투판: 1.5초마다 재어 느리면 해상도만 낮춘다 (품질 단계는 그대로). 낮춰도 그대로면 기기 제한이라 보고 되돌린다
+  _tbQuality(ms) {
+    if (!(ms > 0) || ms > 250 || document.hidden) return; const a = this._tbA || (this._tbA = { n: 0, s: 0, sk: 40, prev: 0 }); if (a.sk > 0) { a.sk--; return; }
+    a.s += ms; a.n++; if (a.s < 1500) return; const v = a.s / a.n; a.s = a.n = 0;
+    if (a.prev) { if (v > a.prev * 0.93) { this._tbS = a.ps; a.stop = 1; a.prev = 0; this._pixelRatio(); return; } a.prev = 0; }
+    if (v > 21 && !a.stop && (this._tbS || 1) > 0.66) { a.prev = v; a.ps = this._tbS || 1; this._tbS = Math.max(0.65, a.ps * 0.85); a.sk = 12; this._pixelRatio(); }
+  }
+
   // 새 비행을 시작할 때: 지난 비행 내내 여유가 있었으면(해상도 100% + 빠른 구간이 충분) 단계 하나 올려 본다
   _autoTierUp() {
     if (!this.autoQ || !this._fastRuns || this._fastRuns < 6) return;   // 지난 비행 내내 60fps 근처였으면 다음 비행에서 한 단계 올려 본다
@@ -320,6 +329,7 @@ class Game {
     } else {
       this.input.update(dt);
       this.input.flush();
+      const tb = !!(this.ui._fw && this.ui._fw.tb && this.ui.screen === "setup" && this.ui._tv); if (tb !== !!this._tb) { this._tb = tb; this._tbA = null; this._pixelRatio(); } if (tb) this._tbQuality(t - this._lastT);
       if (this.ui.fwFrame && this.ui.fwFrame(dt)) { /* 함대전: 메뉴 3D 대신 성계도 홀로그램이나 행성 맵을 그린다 (fleetwarui.js) */ }
       else if (!["title", "intro", "main", "group", "pvp"].includes(this.ui.screen)) {   // 사진 배경 화면(타이틀·메인·하위 메뉴)에서는 3D 를 그리지 않는다
         this.menu.update(dt, innerWidth / innerHeight);

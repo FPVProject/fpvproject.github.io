@@ -37,9 +37,11 @@ const CGL = `uniform sampler2D fT,eT;const vec2 SZ=vec2(${TC.W}.,${TC.H}.);
   bool grid(vec2 p,out vec3 f,out vec3 g,out float fa,out float ga){vec2 id,d;cell(p,id,d);if(id.x<0.||id.y<0.||id.x>=SZ.x||id.y>=SZ.y)return false;vec2 a=abs(d);float e=.8660254-max(a.x,a.x*.5+a.y*.8660254),w=max(length(vec2(dFdx(p.x),dFdy(p.x))),length(vec2(dFdx(p.y),dFdy(p.y))))*.9+.002;vec2 uv=(id+.5)/SZ;f=texture2D(fT,uv).rgb;g=texture2D(eT,uv).rgb*1.4;
     float s=smoothstep(0.,.25,max(f.r,max(f.g,f.b))),i=smoothstep(.03,.03+w,e);fa=s*i*(.3+.7*exp(-e*4.2));ga=i*(1.-smoothstep(.055,.055+w*1.3,e))*clamp(.05/w,.25,1.)+i*exp(-e*13.)*.22;return true;}`;
 const kdN = [0, 1, 2, 3, 4, 5, 6];
+// 이어 붙는 잔결 그림 (한 장을 계속 쓴다)
+let NZ = null; const nzTex = () => { if (NZ) return NZ; const n = 256, D = new Uint8Array(n * n * 4), w = (x, y, f) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b), h = (p, q) => h2((p % f) + f * 3, (q % f) + f * 5); return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v; }; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let s = 0, a = 0.5; for (const f of [8, 16, 32, 64]) { s += a * w(x / n * f, y / n * f, f); a *= 0.5; } const k = (y * n + x) * 4; D[k] = D[k + 1] = D[k + 2] = clamp((s / 0.94 - 0.5) * 1.5 + 0.5, 0, 1) * 255; D[k + 3] = 255; } NZ = new THREE.DataTexture(D, n, n); NZ.wrapS = NZ.wrapT = THREE.RepeatWrapping; NZ.magFilter = THREE.LinearFilter; NZ.minFilter = THREE.LinearMipmapLinearFilter; NZ.generateMipmaps = true; NZ.needsUpdate = true; return NZ; };
 class BoardGround {
   constructor(T, fT, eT) {
-    const lo = phoneLite(), GN = (this.GN = lo ? 280 : 420), GM = (this.GM = lo ? 196 : 294), gr = T.gr, P = PLANETS[gr.p], sea = gr.p === 2, NX = GN + 1, n = NX * (GM + 1), pos = new Float32Array(n * 3), ex = new Float32Array(n * 4), sh = new Float32Array(n * 2), ix = [], Y = (this.Y = new Float32Array(n)), hr = Math.max(1, gr.hi - gr.lo), up = Math.max(0.5, gr.hi - gr.b); this.g = new THREE.Group(); const HL = [], RK = [], PT = []; T.tr.forEach((k, i) => { if (k === 1) HL.push(POSX[i]); if (k === 3) RK.push(POSX[i]); if (k === 4) PT.push(POSX[i]); });
+    const lo = phoneLite(), GN = (this.GN = lo ? 240 : 420), GM = (this.GM = lo ? 168 : 294), gr = T.gr, P = PLANETS[gr.p], sea = gr.p === 2, NX = GN + 1, n = NX * (GM + 1), pos = new Float32Array(n * 3), ex = new Float32Array(n * 4), sh = new Float32Array(n * 2), ix = [], Y = (this.Y = new Float32Array(n)), hr = Math.max(1, gr.hi - gr.lo), up = Math.max(0.5, gr.hi - gr.b); this.g = new THREE.Group(); const HL = [], RK = [], PT = []; T.tr.forEach((k, i) => { if (k === 1) HL.push(POSX[i]); if (k === 3) RK.push(POSX[i]); if (k === 4) PT.push(POSX[i]); });
     const uni = (L, x, z, r) => { let m = 1; for (const p of L) { const a = Math.abs(p[0] - x), b = Math.abs(p[1] - z); if (a < r && b < r) { const d = Math.hypot(a, b); if (d < r) m *= 1 - 0.94 * (1 - ss(0.1, r, d)); } } return 1 - m; }, WL = -0.35 + 0.95 * clamp((0 - gr.lo) / hr, 0, 0.85);
     for (let j = 0, k = 0; j <= GM; j++) for (let i = 0; i <= GN; i++, k++) {
       const x = -GX + 2 * GX * i / GN, z = -GZ + 2 * GZ * j / GM, wx = sea ? 2.2 * (n2(x * 0.45, z * 0.45 + 3) - 0.5) + 0.9 * (n2(x * 1.5 + 9, z * 1.5) - 0.5) : 0, wz = sea ? 2.2 * (n2(x * 0.45 + 17, z * 0.45) - 0.5) : 0, h = TC.groundH(gr, x + wx, z + wz), q = clamp((h - gr.lo) / hr, 0, 1), m = uni(RK, x, z, 1.62), l = uni(HL, x, z, 1.6), p = uni(PT, x, z, 1.25);
@@ -52,12 +54,13 @@ class BoardGround {
     for (let k = 0; k < n; k++) { const x = pos[k * 3], z = pos[k * 3 + 2], y = Y[k]; let s = 0; for (let d = 0.2; d < 3.8; d += 0.3) { const o = this.at(x + dx * d, z + dz * d) - y - d * tn; if (o > s) s = o; } const c = (this.at(x + 0.45, z) + this.at(x - 0.45, z) + this.at(x, z + 0.45) + this.at(x, z - 0.45)) / 4 - y; sh[k * 2] = (1 - 0.76 * ss(0, 0.24, s)) * (1 - clamp(c * 1.5, -0.14, 0.5)); }
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("e", new THREE.BufferAttribute(ex, 4)); g.setAttribute("sh", new THREE.BufferAttribute(sh, 2)); g.setIndex(ix); g.computeVertexNormals();
     const v = (c) => ({ value: new V3(...c) }), hot = [[1, 0.32, 0.06], [1, 0.36, 0.05], [0.006, 0.03, 0.075], [0.03, 0.015, 0.01], [0.5, 0.24, 0.12], [0.42, 0.34, 0.16], [0.03, 0.12, 0.28]][gr.p];
-    this.m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, defines: { KD: kdN[gr.p] }, uniforms: { c0: v(P.ramp[0]), c1: v(P.ramp[1]), c2: v(P.ramp[2]), pt: v(hot), hz: v(hazeOf(P)), sun: { value: SUN }, dm: { value: 1 }, gk: { value: 1 }, t: { value: 0 }, fT: { value: fT }, eT: { value: eT } }, vertexShader: "attribute vec4 e;attribute vec2 sh;varying vec3 vP,vN,vW;varying vec4 vE;varying vec2 vS;void main(){vP=position;vN=normal;vE=e;vS=sh;vec4 w=modelMatrix*vec4(position,1.);vW=cameraPosition-w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}",
-      fragmentShader: `varying vec3 vP,vN,vW;varying vec4 vE;varying vec2 vS;uniform vec3 c0,c1,c2,pt,hz,sun;uniform float dm,gk,t;${NGL}${CGL}
+    // 땅의 결 · 그늘 · 물은 시작할 때 그림 한 장(bake)으로 구워 두고, 화면에서는 그 그림에 잔결과 칸만 얹는다
+    this.bm = new THREE.ShaderMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, defines: { KD: kdN[gr.p] }, uniforms: { c0: v(P.ramp[0]), c1: v(P.ramp[1]), c2: v(P.ramp[2]), pt: v(hot), hz: v(hazeOf(P)), sun: { value: SUN }, t: { value: 0 } }, vertexShader: "attribute vec4 e;attribute vec2 sh;varying vec3 vP,vN,vW;varying vec4 vE;varying vec2 vS;void main(){vP=position;vN=normal;vE=e;vS=sh;vW=vec3(0.,.72,.69);gl_Position=vec4(position.x/30.,position.z/21.,0.,1.);}",
+      fragmentShader: `varying vec3 vP,vN,vW;varying vec4 vE;varying vec2 vS;uniform vec3 c0,c1,c2,pt,hz,sun;uniform float t;${NGL}
       float bp(vec2 p){return n(p*2.7)*.52+n(p*6.1)*.28+n(p*13.7)*.2;}
       vec2 h22(vec2 p){return vec2(h(p),h(p+37.7));}
       vec2 vor(vec2 p){vec2 i=floor(p),f=fract(p);float a=8.,b=8.;for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y);float d=length(g+h22(i+g)*.9-f);if(d<a){b=a;a=d;}else if(d<b)b=d;}return vec2(a,b-a);}
-      void main(){vec2 p=vP.xz;vec3 V=normalize(vW);float q=vE.x,far=length(vW),wa=vS.y;vec3 N0=normalize(vN);if(N0.y<0.)N0=-N0;vec3 N=N0;float st=1.-N.y,px=length(fwidth(p)),ds=clamp(1.3-px*22.,0.,1.);
+      void main(){vec2 p=vP.xz;vec3 V=normalize(vW);float q=vE.x,wa=vS.y;vec3 N0=normalize(vN);if(N0.y<0.)N0=-N0;vec3 N=N0;float st=1.-N.y,px=length(fwidth(p)),ds=clamp(1.3-px*22.,0.,1.);
       float b0=bp(p);vec2 bg=vec2(bp(p+vec2(.035,0.))-b0,bp(p+vec2(0.,.035))-b0);float rock=smoothstep(.07,.3,st+.1*(b0-.5));
       float fi=0.;
       fi=(n(p*31.)*.6+n(p*67.)*.4-.5)*ds;
@@ -83,7 +86,7 @@ class BoardGround {
       #endif
       // 바다: 잔물결과 물가의 거품
       float sh=vS.x;if(wa>.01){vec2 a=p*3.+vec2(t*.1,t*.06),b=p*6.3-vec2(t*.09,t*.13);vec2 g=vec2(n(a+vec2(.1,0.))-n(a),n(a+vec2(0.,.1))-n(a))*1.1+vec2(n(b+vec2(.1,0.))-n(b),n(b+vec2(0.,.1))-n(b))*.6;vec3 M=normalize(vec3(-g.x,1.,-g.y));float F=pow(1.-max(0.,dot(M,V)),3.);vec3 w=mix(vec3(.006,.045,.1),vec3(.02,.17,.2),smoothstep(.05,.55,n(p*.33)+(1.-wa)*.8));w+=vec3(.16,.26,.32)*F+vec3(.5,.55,.5)*pow(max(0.,dot(reflect(-V,M),sun)),42.)*.55;float fo=smoothstep(.25,.6,wa)*(1.-smoothstep(.62,.97,wa))*smoothstep(.38,.62,n(p*7.+t*.15));w=mix(w,vec3(.42,.5,.5),fo*.55);float k=smoothstep(.3,.6,wa);c=mix(c*(1.-.45*smoothstep(.02,.3,wa)),w,k);N=normalize(mix(N,M,k));sp*=1.-k;}
-      float l=max(0.,dot(N,sun))*sh;vec3 H=normalize(sun+V);c*=(vec3(1.2,1.08,.92)*l*1.5+(vec3(.2,.25,.33)+hz*.5)*(.55+.45*sh)*(.55+.45*N.y));c+=vec3(.7,.85,1.)*sp*pow(max(0.,dot(N,H)),28.)*sh;c*=dm;c/=1.+1.9*max(0.,max(c.r,max(c.g,c.b))-.17);
+      float l=max(0.,dot(N,sun))*sh;vec3 H=normalize(sun+V);c*=(vec3(1.2,1.08,.92)*l*1.5+(vec3(.2,.25,.33)+hz*.5)*(.55+.45*sh)*(.55+.45*N.y));c+=vec3(.7,.85,1.)*sp*pow(max(0.,dot(N,H)),28.)*sh;c/=1.+1.9*max(0.,max(c.r,max(c.g,c.b))-.17);
       // 구덩이 바닥
       {float k=smoothstep(.45,.85,vE.z);vec3 g=pt*(.45+.55*n(p*3.4+t*.05));
       #if KD<2
@@ -91,19 +94,27 @@ class BoardGround {
       #elif KD==2
       vec2 o=p*1.2;float s=sin(length(fract(o)-.5)*9.-t*.5);g*=1.+.25*s;
       #endif
-      c=mix(c,g,k);}c+=em*dm;
-      if(gk>0.){vec3 f,g;float fa,ga;if(grid(p,f,g,fa,ga)){c=mix(c,c*.45+f,fa*gk*.9);c=mix(c,c*.55+g+vec3(.03,.045,.055),min(1.,ga)*.9*gk);}}
-      c=mix(c,hz,max(vE.w,smoothstep(28.,95.,far)*.55*gk));gl_FragColor=vec4(c,1.);
+      c=mix(c,g,k);}c+=em;
+      gl_FragColor=vec4(sqrt(clamp(c,0.,1.)),smoothstep(.3,.6,wa));
+      }` }); this.m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: null }, nz: { value: nzTex() }, hz: v(hazeOf(P)), dm: { value: 1 }, gk: { value: 1 }, t: { value: 0 }, fT: { value: fT }, eT: { value: eT } }, vertexShader: "attribute vec4 e;varying vec3 vP;varying vec2 vE;void main(){vP=position;vec4 w=modelMatrix*vec4(position,1.);vE=vec2(e.w,length(cameraPosition-w.xyz));gl_Position=projectionMatrix*viewMatrix*w;}",
+      fragmentShader: `varying vec3 vP;varying vec2 vE;uniform sampler2D map,nz;uniform vec3 hz;uniform float dm,gk,t;${CGL}
+      void main(){vec2 p=vP.xz;vec4 m=texture2D(map,vec2(p.x/60.+.5,p.y/42.+.5));vec3 c=m.rgb*m.rgb;float a=texture2D(nz,p*${lo ? ".62" : ".37"}).r,b=${lo ? "a" : "texture2D(nz,p*1.13+.3).r"};c*=mix(.72+.56*mix(a,b,.55),1.,m.a);
+      if(m.a>.01){float k=texture2D(nz,p*.9+vec2(t*.02,t*.013)).r+texture2D(nz,p*1.27-vec2(t*.016,t*.02)).r-1.;c*=1.+k*.5*m.a;c+=vec3(.2,.26,.28)*smoothstep(.0,.9,k)*.2*m.a;}
+      c*=dm;if(gk>0.){vec3 f,g;float fa,ga;if(grid(p,f,g,fa,ga)){c=mix(c,c*.45+f,fa*gk*.9);c=mix(c,c*.55+g+vec3(.03,.045,.055),min(1.,ga)*.9*gk);}}
+      c=mix(c,hz,max(vE.x,smoothstep(28.,95.,vE.y)*.55*gk));gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
-      }` }); this.g.add(new THREE.Mesh(g, this.m));
+      }` }); this.geo = g; this.g.add(new THREE.Mesh(g, this.m));
   }
+  // 땅 그림을 한 번 굽는다 (그래픽이 다시 시작되면 다시)
+  bake(R) { const W = Math.min(phoneLite() ? 3072 : 4096, R.capabilities.maxTextureSize), rt = this.rt || (this.rt = new THREE.WebGLRenderTarget(W, Math.round(W * 0.7), { depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })); rt.texture.anisotropy = Math.min(phoneLite() ? 2 : 4, R.capabilities.getMaxAnisotropy()); const S = new THREE.Scene(), q = new THREE.Mesh(this.geo, this.bm), o = R.getRenderTarget(); q.frustumCulled = false; S.add(q); R.setRenderTarget(rt); R.render(S, new THREE.Camera()); R.setRenderTarget(o); this.m.uniforms.map.value = rt.texture; this.gl = R.getContext(); this.lost = 0; }
+  ready(R) { if (!this.rt || this.lost) this.bake(R); else if (this.gl.isContextLost()) this.lost = 1; }
   // 이 자리의 땅 높이
   at(x, z) { const { GN, GM } = this, a = clamp((x + GX) / (2 * GX) * GN, 0, GN - 0.001), b = clamp((z + GZ) / (2 * GZ) * GM, 0, GM - 0.001), i = a | 0, j = b | 0, u = a - i, v = b - j, k = j * (GN + 1) + i, Y = this.Y; return (Y[k] * (1 - u) + Y[k + 1] * u) * (1 - v) + (Y[k + GN + 1] * (1 - u) + Y[k + GN + 2] * u) * v; }
-  dispose() { this.g.traverse((o) => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); }
+  dispose() { this.bm.dispose(); if (this.rt) this.rt.dispose(); this.g.traverse((o) => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } }); }
 }
 // 하늘: 행성에서는 지평선의 먼지 빛, 우주에서는 옅은 성운
 const skyMesh = () => { const m = new THREE.Mesh(new THREE.SphereGeometry(190, 32, 20), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { a: { value: new V3() }, b: { value: new V3() }, sp: { value: 0 }, sd: { value: 0 } }, vertexShader: "varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: `varying vec3 vD;uniform vec3 a,b;uniform float sp,sd;${NGL}
-  float f(vec2 p){float s=0.,k=.5;for(int i=0;i<5;i++){s+=k*n(p);p=p*2.03+7.1;k*=.5;}return s;}
+  float f(vec2 p){float s=0.,k=.5;for(int i=0;i<${phoneLite() ? 3 : 5};i++){s+=k*n(p);p=p*2.03+7.1;k*=.5;}return s${phoneLite() ? "*1.1" : ""};}
   void main(){vec3 d=normalize(vD);vec3 c;if(sp<.5){float y=max(0.,d.y);c=mix(a,a*.16,smoothstep(0.,.42,y));}else{vec2 p=vec2(d.x+d.y*.6,d.z-d.y*.5)*2.2+sd;float q=f(p+1.3*f(p*.9)),r=f(p*1.7+5.);c=vec3(.004,.006,.013)+a*smoothstep(.48,.9,q)*.36+b*smoothstep(.45,.85,r)*smoothstep(.3,.7,q)*.45;}gl_FragColor=vec4(c,1.);
   #include <colorspace_fragment>
   }` })); m.frustumCulled = false; m.renderOrder = -10; return m; };
@@ -179,7 +190,7 @@ export class TacView extends BoardView {
       const [x, z] = POSX[i]; if (T.gr) { if (k === 1) for (let j = 0; j < 4; j++) { const X = x + (R() - 0.5) * 1.3, Z = z + (R() - 0.5) * 1.2; this.rk.push({ x: X, y: this.gy(X, Z) + 0.02, z: Z, s: 0.07 + R() * 0.13, r: R() * 6, w: 0 }); } } else if (k === 1) for (let j = 0; j < 7; j++) { const a = j * 0.9 + R() * 0.6, d = 0.42 + R() * 0.42; this.rk.push({ x: x + Math.cos(a) * d, y: (R() - 0.45) * 0.8, z: z + Math.sin(a) * d, s: 0.09 + R() * 0.15, r: R() * 6, w: (R() - 0.5) * 0.5 }); }
       if (k === 3 && !T.gr) { this.big.push({ x, y: 0.05, z, s: 0.95 + R() * 0.15, r: R() * 6, w: 0.03 }); for (let j = 0; j < 4; j++) this.rk.push({ x: x + (R() - 0.5) * 1.8, y: (R() - 0.4) * 1.5, z: z + (R() - 0.5) * 1.3, s: 0.1 + R() * 0.12, r: R() * 6, w: 0.3 }); }
       if (k === 3 && T.gr) for (let j = 0; j < 1; j++) { const a = R() * 6.28, X = x + Math.cos(a) * 0.8, Z = z + Math.sin(a) * 0.8; this.rk.push({ x: X, y: this.gy(X, Z) - 0.05, z: Z, s: 0.1 + R() * 0.16, r: R() * 6, w: 0 }); }
-      if (k === 2) for (let j = 0; j < 5; j++) { const hz = T.gr ? new THREE.Color(...hazeOf(PLANETS[T.gr.p])).lerp(new THREE.Color(0.5, 0.52, 0.55), 0.55) : new THREE.Color(j % 2 ? 0x5a40a8 : 0x2c5aa0), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.pfT, color: hz, transparent: true, opacity: T.gr ? 0.5 : 0.5, rotation: R() * 6.28, depthWrite: false, blending: T.gr ? THREE.NormalBlending : THREE.AdditiveBlending })); s.position.set(x + (R() - 0.5) * 1.2, (T.gr ? this.cy[i] + 0.15 : 0.05) + R() * 0.35, z + (R() - 0.5) * 1.2); s.scale.setScalar(1.7 + R() * 1); s.renderOrder = 3; this.nb2.add(s); }
+      if (k === 2) for (let j = 0, fn = phoneLite() ? 3 : 5; j < fn; j++) { const hz = T.gr ? new THREE.Color(...hazeOf(PLANETS[T.gr.p])).lerp(new THREE.Color(0.5, 0.52, 0.55), 0.55) : new THREE.Color(j % 2 ? 0x5a40a8 : 0x2c5aa0), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.pfT, color: hz, transparent: true, opacity: T.gr ? 0.5 : 0.5, rotation: R() * 6.28, depthWrite: false, blending: T.gr ? THREE.NormalBlending : THREE.AdditiveBlending })); s.position.set(x + (R() - 0.5) * 1.2, (T.gr ? this.cy[i] + 0.15 : 0.05) + R() * 0.35, z + (R() - 0.5) * 1.2); s.scale.setScalar(1.7 + R() * 1); s.renderOrder = 3; this.nb2.add(s); }
     });
   }
   // 지원 함대: 판 밖에서 미끄러져 들어온다
@@ -472,7 +483,7 @@ export const TACUI = {
     }
     const s = G.sel >= 0 ? T.U[G.sel] : null, my = s && !s.sd && !s.act && !T.G[s.g].auto, idle = this._tcMine(G), tg = G.tg >= 0 ? T.U[G.tg] : null, at = G.aim ? TC.skillT(T, T.G[0]) : my && idle ? TC.live(T, 1).filter((e) => { if (this._tcPv(G, s)) return TC.canHit(T, s, e, G.go); for (const c in G.R) if (!G.R[c].x && TC.canHit(T, s, e, +c)) return true; return false; }) : null;
     V.update(dt, { x: r.left, y: r.top + 4, w: Math.max(50, r.width), h: Math.max(50, r.height - (V.duel ? 70 : r.height < 440 ? 62 : 66)) }, innerWidth, innerHeight, { come: TC.comes(T), dep: G.ph === "dep", bl: G.bk >= 0 ? [G.bk, ...TC.adj(G.bk)] : G.cm ? TC.cmdL(T, G.cm).map((q) => q.c) : my && idle ? T.tr.map((k, i) => (k === 5 && this._tcBl(G, s, i) ? i : -1)).filter((i) => i >= 0) : [], sel: s, R: idle || !my ? G.R : null, at, go: G.go, tg, path: my && idle && G.R && !s.mvd ? ((c) => (c >= 0 && c !== s.c && G.R[c] && !G.R[c].x ? TC.pathOf(G.R, c) : null))(G.go >= 0 ? G.go : G.hv === undefined ? -1 : G.hv) : null });
-    { const b = el.querySelector(".tbt"), v = (!!tg || G.bk >= 0) && idle || !!V.duel; if (b._v !== v) { b._v = v; b.style.visibility = v ? "hidden" : ""; } } this._tcDom(G, T, V, el, r, { s, my, idle, tg }); this.game.draw(V.scene, V.camera, mapBloom(this.game.q), 1); return true;
+    { const b = el.querySelector(".tbt"), v = (!!tg || G.bk >= 0) && idle || !!V.duel; if (b._v !== v) { b._v = v; b.style.visibility = v ? "hidden" : ""; } } this._tcDom(G, T, V, el, r, { s, my, idle, tg }); if (V.gnd) V.gnd.ready(this.game.renderer); this.game.draw(V.scene, V.camera, mapBloom(this.game.q), 1); return true;
   },
   _tcDom(G, T, V, el, r, { s, my, idle, tg }) {
     const q = (k) => el.querySelector(k), E = G.el || (G.el = { u: [...el.querySelectorAll(".tu")], fd: q(".tfd"), ds: q(".tds"), cp: q(".tcp"), cb: q(".tcp b"), fm: q(".tfm"), fs: q(".tfm span"), pn: q(".tpn"), fi: q(".tif"), fc: q(".tfc"), un: q(".tun"), wt: q(".twt"), en: q(".ten"), nt: q(".wnt"), cm: q(".tcm"), rn: q(".trot"), ph: this.root.querySelector(".tph"), gl: this.root.querySelector(".tgl"), dp: [".L", ".R"].map((k) => { const e = q(".tds " + k); return { nm: e.querySelector(".nm"), nn: e.querySelector(".nn"), dd: e.querySelector(".dd"), tg: e.querySelector(".tn"), br: e.querySelector(".br s") }; }) }), tx = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } }, ht = (e, t) => { if (e._t !== t) { e._t = t; e.innerHTML = t; } }, hd = (e, v) => { if (e.hidden !== v) e.hidden = v; }, o = {}, D = V.duel;
