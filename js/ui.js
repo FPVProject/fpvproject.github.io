@@ -44,30 +44,63 @@ import { installCtf, CTF_META } from "./ctfui.js";   // 깃발뺏기 설정 화�
 
 // <menutiles>
 // 메뉴 그림 타일 아틀라스 좌표 (tools/dev/build-menu-atlas.py 가 만든다. 손으로 고치지 말 것)
-const ATLAS = { src: "img/menu/tiles.webp", w: 2592, h: 1520, tw: 640, th: 296 };
+const ATLAS = { src: "img/menu/tiles.webp", w: 2440, h: 2300, tw: 480, th: 222 };
 const TILES = {
   "race": [4, 4],
-  "teamfight": [652, 4],
-  "strike": [1300, 4],
-  "tag": [1948, 4],
-  "ctf": [4, 308],
-  "training": [652, 308],
-  "trick": [1300, 308],
-  "free": [1948, 308],
-  "story-airbase": [4, 612],
-  "story-factory": [652, 612],
-  "story-city": [1300, 612],
-  "story-canyon": [1948, 612],
-  "story-vault": [4, 916],
-  "story-frost": [652, 916],
-  "story-spaceport": [1300, 916],
-  "story-moon": [1948, 916],
-  "strike-earth": [4, 1220],
-  "strike-machine": [652, 1220],
-  "strike-ail": [1300, 1220],
-  "survival": [1948, 1220],
+  "teamfight": [492, 4],
+  "strike": [980, 4],
+  "tag": [1468, 4],
+  "ctf": [1956, 4],
+  "training": [4, 234],
+  "trick": [492, 234],
+  "free": [980, 234],
+  "story-airbase": [1468, 234],
+  "story-factory": [1956, 234],
+  "story-city": [4, 464],
+  "story-canyon": [492, 464],
+  "story-vault": [980, 464],
+  "story-frost": [1468, 464],
+  "story-spaceport": [1956, 464],
+  "story-moon": [4, 694],
+  "strike-earth": [492, 694],
+  "strike-machine": [980, 694],
+  "strike-ail": [1468, 694],
+  "survival": [1956, 694],
+  "m-race_circuit": [4, 924],
+  "m-race_warship": [492, 924],
+  "m-race_cliff": [980, 924],
+  "m-race_city": [1468, 924],
+  "m-race_volcano": [1956, 924],
+  "m-race_glacier": [4, 1154],
+  "m-race_alien": [492, 1154],
+  "m-race_industrial": [980, 1154],
+  "m-city": [1468, 1154],
+  "m-canyon": [1956, 1154],
+  "m-factory": [4, 1384],
+  "m-snow": [492, 1384],
+  "m-island": [980, 1384],
+  "m-moon": [1468, 1384],
+  "m-orbit": [1956, 1384],
+  "m-empire": [4, 1614],
+  "m-airbase": [492, 1614],
+  "m-ail": [980, 1614],
+  "m-outpost": [1468, 1614],
+  "m-vault": [1956, 1614],
+  "m-foundry": [4, 1844],
+  "m-spaceport": [492, 1844],
+  "m-aildune": [980, 1844],
+  "m-ailsea": [1468, 1844],
+  "m-ailwood": [1956, 1844],
+  "m-ailsky": [4, 2074],
+  "m-frost": [492, 2074],
 };
 // </menutiles>
+// 메뉴 선 아이콘 (24×24)
+const IC = Object.fromEntries(Object.entries({
+  hangar: '<path d="M14.5 6.5a4 4 0 0 0-5.3 5L3 17.7 6.3 21l6.2-6.2a4 4 0 0 0 5-5.3l-2.6 2.6-2.6-.7-.7-2.6z"/>',
+  settings: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><rect x="13" y="5" width="4" height="4"/><rect x="7" y="15" width="4" height="4"/>',
+  help: '<rect x="3" y="7" width="18" height="11" rx="3"/><path d="M8 10.5v4M6 12.5h4"/><path d="M15 11.5h.01M17.5 13.5h.01" stroke-width="2.4"/>',
+}).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="round" aria-hidden="true">${d}</svg>`]));
 // ── 메뉴 그림 (아틀라스 타일) · 잠금 표시 ──
 const D_LOCK = `<svg class="dlock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" role="img" aria-label="잠김"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
 // 아틀라스에서 타일 한 칸을 잘라 보이는 배경 (칸 크기 = 타일 크기, 바깥 칸은 CSS 가 덮어 맞춤)
@@ -493,8 +526,8 @@ export class UI {
       id === "story" ? { badge: `${sp} / ${story().flat.length} 단계` } : id === "practice" ? { badge: `훈련 ${tp} / ${TR.LESSONS.length}`, list: h.items.map((k) => SUB[k].name || MODE_META[k].name) } : h.items ? { list: h.items.map((k) => (MODE_META[k] || SUB[k] || {}).name) } : {}), i)).join("");
     return `<div class="screen hub">
       <header class="hhead"><div class="logo"><b>FPV</b> PROJECT</div>
-        <span class="hicons"><button class="hpts" data-a="gq" title="포인트 · 퀘스트">◆ ${GP.points().toLocaleString()}P${(() => { const q = GP.quests(); const n = [...q.daily, ...q.weekly].filter((x) => !x.done).length; return n ? `<i>${n}</i>` : ""; })()}</button><button class="hic" data-a="go" data-v="hangar" title="격납고 (커스텀·업그레이드)" aria-label="격납고">🛠</button><button class="hic" data-a="go" data-v="settings" title="설정" aria-label="설정">⚙</button><button class="hic" data-a="go" data-v="help" title="조작법" aria-label="조작법">🎮</button></span></header>
-      <nav class="hcards wide n5" aria-label="메뉴">${hubs}</nav>
+        <span class="hicons"><button class="hpts" data-a="gq" title="포인트 · 퀘스트">◆ ${GP.points().toLocaleString()}P${(() => { const q = GP.quests(); const n = [...q.daily, ...q.weekly].filter((x) => !x.done).length; return n ? `<i>${n}</i>` : ""; })()}</button><button class="hic" data-a="go" data-v="hangar" title="격납고 (커스텀·업그레이드)" aria-label="격납고">${IC.hangar}</button><button class="hic" data-a="go" data-v="settings" title="설정" aria-label="설정">${IC.settings}</button><button class="hic" data-a="go" data-v="help" title="조작법" aria-label="조작법">${IC.help}</button></span></header>
+      <nav class="hcards n5" aria-label="메뉴">${hubs}</nav>
     </div>`;
   }
   a_hub(v) {
@@ -922,7 +955,7 @@ export class UI {
     if (!open) brief += `<p class="hint2">앞 과목을 먼저 통과하세요.</p>`;
     brief += `<div class="opt"><label>훈련장</label><b>${esc(MAPS[TR.groundOf(cur)].name)}</b></div>`;
     brief += `<div class="opt"><label>시점</label>${this.seg("camera", Object.entries(CAMERA_NAMES), settings.camera, "set")}</div>`;
-    if (cur.demo) brief += `<p class="hint2">🎬 시범을 보고 따라 해요. E 키로 다시 볼 수 있어요.</p>`;
+    if (cur.demo) brief += `<p class="hint2">시범을 보고 따라 해요. E 키로 다시 볼 수 있어요.</p>`;
     brief += `<p class="hint2">ACRO 전용 · 추락하면 출발 지점부터 다시</p>`;
     const body = this._lsec(1, "과정 선택", co.name, coCards)
       + this._lsec(2, "과목 선택", `${cur.no}. ${cur.name}`, lCards)
@@ -955,7 +988,7 @@ export class UI {
     const map = MAPS[s.map];
     // ① 맵 (모든 모드 공통)
     const maps = (svT && svT.pool || (s.mode === "race" ? RACE_MAPS : s.mode === "freestyle" ? [...TRAIN_MAP_LIST, ...MAP_LIST] : MAP_LIST)).filter((mp) => !svT || (mp.combat && svT.fit(mp)))
-      .map((mp, i) => this._prow("map", mp.id, s.map === mp.id, { c: m.c, en: "MAP", name: mp.name, desc: mp.nameOnly ? "" : mp.desc, thumb: mp.id }, i)).join("");
+      .map((mp, i) => this._prow("map", mp.id, s.map === mp.id, { c: m.c, en: "MAP", name: mp.name, desc: mp.nameOnly ? "" : mp.desc, pic: TILES["m-" + mp.id] ? "m-" + mp.id : "race" }, i)).join("");
     let step2 = "", t2 = "", p2 = "", opts = "";
     if (s.mode === "race") {
       const crs = map.courses || map.tracks; if (!crs.find((t) => t.id === s.track)) s.track = crs[0].id; if (s.laps > 3) s.laps = 3;
@@ -1617,7 +1650,7 @@ export class UI {
     if (t === "control") {
       const sm = STICK_MODES[settings.stickMode];
       body = `
-        <div class="opt"><label>처음 안내</label><button class="ghost" data-a="tutreplay">📘 안내 다시 보기</button>
+        <div class="opt"><label>처음 안내</label><button class="ghost" data-a="tutreplay">안내 다시 보기</button>
           <div class="hint">처음에 봤던 안내를 다시 볼 수 있어요.</div></div>
         <div class="opt"><label>스틱 모드</label>${this.seg("stickMode", [[1, "MODE 1"], [2, "MODE 2"], [3, "MODE 3"], [4, "MODE 4"]], settings.stickMode, "set")}
           <div class="hint">${sm.desc}. 키보드: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 왼쪽 · 방향키 오른쪽 스틱</div></div>
@@ -1726,7 +1759,7 @@ export class UI {
         <div class="opt"><label>초기화</label><button class="ghost" data-a="reset">설정을 기본값으로</button></div>`;
     }
     return `<div class="screen dim"><div class="wrap">
-      <div class="head"><button class="back" data-a="back">← 뒤로</button><h2>⚙ 설정</h2></div>
+      <div class="head"><button class="back" data-a="back">← 뒤로</button><h2>설정</h2></div>
       <div class="tabs">${tabs.map(([k, l]) => `<button class="${t === k ? "on" : ""}" data-a="tab" data-v="${k}">${l}</button>`).join("")}</div>
       <div class="panel">${body}</div>
     </div></div>`;
@@ -1789,7 +1822,7 @@ export class UI {
     const m = STICK_MODES[settings.stickMode];
     const ch = { throttle: "스로틀(상승/하강)", yaw: "요(좌우 회전)", pitch: "피치(전진/후진)", roll: "롤(좌우 이동)" };
     return `<div class="screen dim"><div class="wrap">
-      <div class="head"><button class="back" data-a="back">← 뒤로</button><h2>🎮 조작법</h2><button class="ghost" data-a="tutreplay" style="margin-left:auto">📘 안내 다시 보기</button></div>
+      <div class="head"><button class="back" data-a="back">← 뒤로</button><h2>조작법</h2><button class="ghost" data-a="tutreplay" style="margin-left:auto">안내 다시 보기</button></div>
       <div class="panel">${this.game.touchWanted() ? `<table class="keys">${[["왼쪽 스틱", `위아래 <b>${ch[m.ly]}</b> · 좌우 <b>${ch[m.lx]}</b>`], ["오른쪽 스틱", `위아래 <b>${ch[m.ry]}</b> · 좌우 <b>${ch[m.rx]}</b>`], ["레이저 · 미사일", "적을 조준점에 두면 알아서 나가요"], ["◎ 스킬", "테두리가 켜지면 쓸 수 있어요"], ["≫ 회피", "두 번까지 이어서 써요. 잠깐 안 맞아요"], ["아래 양쪽 둥근 칸", "주운 아이템이에요. 누르면 써요"], ["버튼 옮기기", "버튼을 길게 눌러서 끌어다 놓으세요"], ["리셋", "마지막 지점에서 다시 시작해요"]].map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table><p class="muted">키보드를 연결했다면</p>` : ""}<table class="keys">
         <tr><td><kbd>W</kbd> <kbd>S</kbd></td><td>왼쪽 스틱 세로 — <b>${ch[m.ly]}</b> <span class="muted">(MODE ${settings.stickMode})</span></td></tr>
         <tr><td><kbd>A</kbd> <kbd>D</kbd></td><td>왼쪽 스틱 가로 — <b>${ch[m.lx]}</b></td></tr>
@@ -1836,7 +1869,7 @@ export class UI {
       <div class="list"${window.innerHeight < 560 ? ' style="display:grid;grid-template-columns:1fr 1fr;gap:8px"' : ""}>
         <button class="primary"${window.innerHeight < 560 ? ' style="grid-column:1/-1"' : ""} data-a="resume">계속하기</button>
         
-        ${s && s.mode.demoKey ? `<button data-a="replay">🎬 시범 다시 보기</button>` : ""}
+        ${s && s.mode.demoKey ? `<button data-a="replay">시범 다시 보기</button>` : ""}
         ${s && (s.cfg.pvp || s.cfg.mode === "fleetwar") ? "" : `<button data-a="restart">다시 시작</button>`}
         <button data-a="unstick">기체 리셋</button>
         <button data-a="go" data-v="settings">설정</button>

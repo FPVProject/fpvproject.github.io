@@ -205,7 +205,15 @@ export class Cockpit {
     glow(() => { g.beginPath(); g.moveTo(W * 0.04, top * 0.55); g.quadraticCurveTo(W / 2, top * 1.7, W * 0.96, top * 0.55); }, C + "0.75)", 1.6 * u);
     g.strokeStyle = C + "0.25)"; g.lineWidth = 1 * u;
     g.beginPath(); g.moveTo(W * 0.1, top * 0.95); g.quadraticCurveTo(W / 2, top * 2.05, W * 0.9, top * 0.95); g.stroke();
-    if (!h.simple) {
+    if (h.simple) {   // 간단한 화면: 양옆에 짧은 눈금만, 계기판 위에 작은 표시등 줄
+      for (const sd of [-1, 1]) {
+        const x = sd < 0 ? 9 * u : W - 9 * u, y0 = H * 0.36, y1 = H * 0.58, ym = (y0 + y1) / 2;
+        g.strokeStyle = C + "0.34)"; g.lineWidth = 1 * u; g.beginPath(); g.moveTo(x, y0); g.lineTo(x, y1);
+        for (let i = 0; i <= 12; i++) { const y = y0 + (y1 - y0) * i / 12; g.moveTo(x, y); g.lineTo(x - sd * (i % 6 ? 4 : 9) * u, y); }
+        g.stroke();
+        g.strokeStyle = C + "0.8)"; g.lineWidth = 2 * u; g.beginPath(); g.moveTo(x, ym - 12 * u); g.lineTo(x, ym + 12 * u); g.stroke();
+      }
+    } else {
     // 모서리 브래킷
     const m = 14 * u, L = 34 * u;
     g.strokeStyle = C + "0.55)"; g.lineWidth = 2 * u; g.fillStyle = C + "0.45)";
@@ -243,6 +251,12 @@ export class Cockpit {
     glow(path, C + "0.85)", 1.5 * u);
     g.beginPath(); g.moveTo(W * 0.335, sy + 6 * u); g.lineTo(W * 0.392, cy + 6 * u); g.lineTo(W * 0.608, cy + 6 * u); g.lineTo(W * 0.665, sy + 6 * u);
     g.strokeStyle = C + "0.3)"; g.lineWidth = 1 * u; g.stroke();
+    // 계기판 어깨: 안쪽 가는 선과 비스듬한 표시등 (고정 밝기)
+    for (const sd of [-1, 1]) {
+      const X = (k) => sd < 0 ? W * k : W * (1 - k);
+      g.strokeStyle = C + "0.22)"; g.beginPath(); g.moveTo(X(0.02), sy + 22 * u); g.lineTo(X(0.145), sy + 7 * u); g.lineTo(X(0.325), sy + 7 * u); g.stroke();
+      for (let i = 0; i < 9; i++) { const x = X(0.15) - sd * i * 8 * u; g.beginPath(); g.moveTo(x, sy + 16 * u); g.lineTo(x - sd * 5 * u, sy + 16 * u); g.lineTo(x - sd * 3 * u, sy + 20 * u); g.lineTo(x + sd * 2 * u, sy + 20 * u); g.closePath(); g.fillStyle = C + (i < 5 ? "0.5)" : "0.16)"); g.fill(); }
+    }
     if (h.simple) return c;
     // 유리: 가장자리 틴트, 구석 육각 격자, 색수차 테
     const gt = g.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.38, W / 2, H * 0.45, Math.hypot(W, H) * 0.6);

@@ -260,6 +260,7 @@ void main() {
   c = toonToneMap( c * exposure );
   #ifdef LOOKFX
     c = mix( c, c * c * ( 3.0 - 2.0 * c ), look.w );
+    c = mix( c * vec3( 0.84, 1.0, 1.13 ), c, smoothstep( 0.02, 0.4, dot( c, vec3( 0.25, 0.65, 0.1 ) ) ) );   // 어두운 곳만 차가운 강철빛으로 (밝은 적 · 불빛 색은 그대로)
     vec2 vq = ( vUv - 0.5 ) * vec2( 1.0, 0.82 );
     c *= 1.0 - look.z * smoothstep( 0.32, 0.86, length( vq ) );
   #endif

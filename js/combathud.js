@@ -302,8 +302,8 @@ function threatArc(h, ang, k, lw, col) {
   const t = Math.atan2(Math.sin(ang) * rx, Math.cos(ang) * ry), half = 0.2;
   h.fade(k);
   g.beginPath(); g.ellipse(cx, cy, rx, ry, 0, t - half, t + half);
-  g.lineCap = "round"; g.lineWidth = (lw + 4) * u; g.strokeStyle = INK; g.stroke();
-  g.lineWidth = lw * u; g.strokeStyle = col; g.stroke();
+  g.lineCap = "butt"; g.lineWidth = lw * 0.75 * u + 2 * u; g.strokeStyle = "rgba(6,11,18,0.7)"; g.stroke();
+  g.lineWidth = lw * 0.75 * u; g.strokeStyle = col; g.stroke();
 }
 function threatArcs(c, h) {
   const p = c.player, cam = c.s.camera;
@@ -338,13 +338,13 @@ function hurtArcs(c, h) {
     const k = clamp(hu.t, 0, 1), big = clamp(hu.amt / 40, 0, 1);
     h.project(hu.pos, cam, _s);
     // 뒤에서 온 공격은 화면 아래쪽(바로 뒤 = 6시)으로, 옆-뒤는 아래 좌우로 — 앞쪽은 화면상 방향 그대로
-    const ang = _s.front ? h._dirAngle(_s) : Math.atan2(_s.vz * 0.8 - _s.vy * 0.3, _s.vx), R = Math.min(h.H * 0.3, 128 * u) + (1 - k) * 12 * u, half = 0.22 + big * 0.3, lw = (6 + big * 6) * u;
+    const ang = _s.front ? h._dirAngle(_s) : Math.atan2(_s.vz * 0.8 - _s.vy * 0.3, _s.vx), R = Math.min(h.H * 0.3, 128 * u) + (1 - k) * 12 * u, half = 0.22 + big * 0.3, lw = (3.5 + big * 4) * u;
     const behind = !_s.front && _s.vz > 0 && Math.abs(_s.vx) < _s.vz * 1.2;   // 대략 뒤쪽 ±50°
     const hit = Math.max(0, 1 - (hu.age || 0) / 0.18);                          // 맞은 순간 바깥으로 튀었다 돌아온다
     const R2 = R + hit * 10 * u;
     h.fade(Math.min(1, k * 1.8));
     g.beginPath(); g.arc(L.cx, L.cy, R2, ang - half, ang + half);
-    g.lineCap = "round"; g.lineWidth = lw + 5 * u; g.strokeStyle = INK; g.stroke();
+    g.lineCap = "butt"; g.lineWidth = lw + 2 * u; g.strokeStyle = "rgba(6,11,18,0.7)"; g.stroke();
     g.lineWidth = lw; g.strokeStyle = big > 0.6 ? "#ff2a2a" : "#ff4646"; g.stroke();
     // 안쪽을 향한 쐐기
     const ca = Math.cos(ang), sa = Math.sin(ang), r2 = R2 - lw * 0.5 - 7 * u, w = (7 + big * 5) * u;
@@ -600,9 +600,8 @@ let _rdx = 0, _rdy = 0;
 function drawRadar(c, h, range) {
   const g = h.g, u = h.u, L = h.L, R = L.radarR, cx = L.radarX, cy = L.radarY, p = c.player, yaw = c.s.player.body.heading;
   g.beginPath(); g.arc(cx, cy, R, 0, 7);
-  g.fillStyle = "rgba(10,16,30,0.62)"; g.fill();
-  g.lineWidth = 3 * u; g.strokeStyle = INK; g.stroke();
-  g.lineWidth = 1.5 * u; g.strokeStyle = "rgba(196,214,224,0.28)";
+  g.fillStyle = "rgba(9,16,25,0.58)"; g.fill();
+  g.lineWidth = 1 * u; g.strokeStyle = "rgba(196,214,224,0.24)";
   g.beginPath(); g.arc(cx, cy, R * 0.5, 0, 7); g.moveTo(cx - R, cy); g.lineTo(cx + R, cy); g.moveTo(cx, cy - R); g.lineTo(cx, cy + R); g.stroke();
   // 전방 시야 부채꼴 + 회전 스윕
   g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R, -Math.PI / 2 - 0.6, -Math.PI / 2 + 0.6); g.closePath();
@@ -612,7 +611,10 @@ function drawRadar(c, h, range) {
   g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, R - 1.5 * u, sw - 0.5, sw); g.closePath();
   g.fillStyle = "rgba(196,214,224,0.12)"; g.fill();
   }
-  g.beginPath(); g.arc(cx, cy, R - 1.5 * u, 0, 7); g.lineWidth = 1.5 * u; g.strokeStyle = "rgba(196,214,224,0.55)"; g.stroke();
+  g.beginPath(); g.arc(cx, cy, R, 0, 7); g.lineWidth = 1 * u; g.strokeStyle = "rgba(196,214,224,0.5)"; g.stroke();
+  // 바깥 눈금 (30도마다, 네 방향은 길게)
+  g.beginPath(); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r2 = R + (i % 3 ? 4 : 7) * u; g.moveTo(cx + Math.cos(a) * (R + 1 * u), cy + Math.sin(a) * (R + 1 * u)); g.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); }
+  g.lineWidth = 1.4 * u; g.strokeStyle = "rgba(210,226,236,0.7)"; g.stroke();
 
   const cs = Math.cos(yaw), sn = Math.sin(yaw), lim = R - 5 * u;
   const dot = (pos, col, size, shape) => {

@@ -8,14 +8,16 @@ import { settings, save, FLIGHT_MODE_INFO, HUD_DENSITY, HUD_DENSITY_NAMES, clamp
 
 const _v = new THREE.Vector3();
 const _e = new THREE.Euler();
-const FONT = `"Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif`;
-const MONO = `ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace`;
+const FONT = `"FPV Num", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif`;
+const MONO = `"FPV Num", ui-monospace, "SF Mono", Menlo, Consolas, monospace`;   // 숫자 글꼴은 sim.css 에 들어 있다
+if (typeof document !== "undefined" && document.fonts) document.fonts.load('700 16px "FPV Num"', "0A").catch(() => {});
+const LINE = "rgba(186,208,222,0.42)";          // 계기판 가는 선 (회청색)
 const DEG = Math.PI / 180;
 
 export const INK = "#0a0f1c";                    // 먹선(외곽선)
-const INK_A = "rgba(8,12,22,0.92)";
-const PLATE = "rgba(12,18,32,0.68)";            // 계기판 바탕
-const PLATE_HI = "rgba(12,18,32,0.86)";
+const INK_A = "rgba(6,11,18,0.78)";
+const PLATE = "rgba(9,16,25,0.56)";            // 계기판 바탕
+const PLATE_HI = "rgba(9,16,25,0.74)";
 // HUD 공통 색
 export const HC = {
   white: "#ffffff", dim: "#b4c2d4", gold: "#ffd24a", ok: "#35ff7a", cyan: "#3ad8ff", warn: "#ff5a4a",
@@ -141,14 +143,13 @@ export class Hud {
   // ── 그리기 도구 ──
   text(s, x, y, o = {}) {
     const g = this.g, px = Math.max((o.size || 16) * this.u, 8.5);
-    g.font = `${o.bold === false ? 600 : 800} ${px}px ${o.mono ? MONO : FONT}`;
+    g.font = `${o.bold === false ? 600 : 700} ${px}px ${o.mono ? MONO : FONT}`;
     g.textAlign = o.align || "left";
     g.textBaseline = o.base || "alphabetic";
     if (o.shadow !== false) {
-      // 만화풍 먹선 외곽 (큰 글자는 아래로 살짝 두껍게)
+      // 어느 배경에서도 읽히게 얇은 어두운 테두리
       g.lineJoin = "round"; g.strokeStyle = INK_A;
-      g.lineWidth = Math.max(2.4, px * 0.2);
-      if (px >= 24) g.strokeText(s, x, y + px * 0.06);
+      g.lineWidth = Math.max(2, px * 0.13);
       g.strokeText(s, x, y);
     }
     g.fillStyle = o.color || "#fff";
@@ -159,21 +160,21 @@ export class Hud {
   stroke2(color, lw) {
     const g = this.g;
     g.lineJoin = "round"; g.lineCap = "round";
-    g.lineWidth = lw + 3 * this.u; g.strokeStyle = INK_A; g.stroke();
+    g.lineWidth = lw + 1.8 * this.u; g.strokeStyle = INK_A; g.stroke();
     g.lineWidth = lw; g.strokeStyle = color; g.stroke();
   }
   // 현재 경로를 색으로 채우고 먹선을 두른다
   fill2(color, lw = 2.5) {
     const g = this.g;
     g.fillStyle = color; g.fill();
-    g.lineJoin = "round"; g.lineWidth = lw * this.u; g.strokeStyle = INK; g.stroke();
+    g.lineJoin = "round"; g.lineWidth = lw * 0.5 * this.u; g.strokeStyle = INK; g.stroke();
   }
 
   panel(x, y, w, h, color = PLATE, r = 8) {
     const g = this.g;
-    g.beginPath(); g.roundRect(x, y, w, h, r * this.u);
+    g.beginPath(); g.roundRect(x, y, w, h, Math.min(r, 2) * this.u);
     g.fillStyle = color; g.fill();
-    g.lineJoin = "round"; g.lineWidth = 2 * this.u; g.strokeStyle = INK; g.stroke();
+    g.lineWidth = 1 * this.u; g.strokeStyle = LINE; g.stroke();
   }
 
   // 기울어진 계기판(평행사변형). o: { accent, fill, skew, r, side }
@@ -217,7 +218,7 @@ export class Hud {
     this.text(s, x, y, { ...o, shadow: false }); g.restore();
   }
   plate(x, y, w, h, o = {}) {
-    const g = this.g, u = this.u, k = (o.skew ?? 0.22) * h, r = (o.r ?? 6) * u;
+    const g = this.g, u = this.u, k = (o.skew ?? 0.22) * h, r = (o.r ?? 1) * u;
     const path = () => {
       g.beginPath();
       g.moveTo(x + k + r, y);
@@ -229,27 +230,27 @@ export class Hud {
     };
     path();
     g.fillStyle = o.fill || PLATE; g.fill();
+    g.lineJoin = "miter"; g.lineWidth = Math.max(0.8, 1 * u); g.strokeStyle = o.stroke || LINE; g.stroke();
+    // 색 띠: 한쪽 옆을 따라 가는 선, 반대쪽 모서리에는 짧은 꺾쇠
+    const right = o.side === "right", iu = 1.5 * u, c = Math.min(9 * u, h * 0.34);
+    g.lineCap = "butt";
     if (o.accent) {
-      // 한쪽 가장자리의 색 띠
-      const aw = (o.aw ?? 5) * u, right = o.side === "right";
-      g.save(); g.clip();
-      g.fillStyle = o.accent;
       g.beginPath();
-      if (right) { g.moveTo(x + w - k - aw, y + h); g.lineTo(x + w - aw, y); g.lineTo(x + w + 2, y); g.lineTo(x + w + 2, y + h); }
-      else { g.moveTo(x - 2, y + h); g.lineTo(x - 2, y); g.lineTo(x + k + aw, y); g.lineTo(x + aw, y + h); }
-      g.closePath(); g.fill();
-      g.restore();
-      path();
+      if (right) { g.moveTo(x + w - iu, y); g.lineTo(x + w - k - iu, y + h); } else { g.moveTo(x + k + iu, y); g.lineTo(x + iu, y + h); }
+      g.lineWidth = Math.min(3, o.aw ?? 3) * u; g.strokeStyle = o.accent; g.stroke();
     }
-    g.lineJoin = "round"; g.lineWidth = (o.lw ?? 2.5) * u; g.strokeStyle = o.stroke || INK; g.stroke();
+    const kc = k * c / h;
+    g.beginPath();
+    if (right) { g.moveTo(x + kc, y + h - c); g.lineTo(x, y + h); g.lineTo(x + c, y + h); } else { g.moveTo(x + w - kc, y + c); g.lineTo(x + w, y); g.lineTo(x + w - c, y); }
+    g.lineWidth = 1.6 * u; g.strokeStyle = o.accent || "rgba(214,230,240,0.8)"; g.stroke();
   }
 
   bar(x, y, w, h, frac, color, bg = "rgba(10,15,28,0.62)") {
     const g = this.g, u = this.u, f = clamp(frac || 0, 0, 1), thick = h >= 5 * u;
-    if (thick) { g.fillStyle = INK; g.fillRect(x - 1.5 * u, y - 1.5 * u, w + 3 * u, h + 3 * u); }
+    if (thick) { g.lineWidth = 1; g.strokeStyle = LINE; g.strokeRect(x - 1.5 * u, y - 1.5 * u, w + 3 * u, h + 3 * u); }
     g.fillStyle = bg; g.fillRect(x, y, w, h);
     g.fillStyle = color; g.fillRect(x, y, w * f, h);
-    if (thick) { g.fillStyle = "rgba(255,255,255,0.3)"; g.fillRect(x, y, w * f, h * 0.36); }
+    if (thick) { g.fillStyle = "rgba(255,255,255,0.16)"; g.fillRect(x, y, w * f, h * 0.3); }
   }
 
   // 칸으로 나뉜 게이지(스로틀·체력 등)
@@ -259,13 +260,13 @@ export class Hud {
       const x0 = x + i * (sw + gap), k = clamp(f - i, 0, 1);
       g.beginPath();
       g.moveTo(x0 + sk, y); g.lineTo(x0 + sw + sk, y); g.lineTo(x0 + sw, y + h); g.lineTo(x0, y + h); g.closePath();
-      g.fillStyle = INK; g.lineWidth = 2.5 * u; g.strokeStyle = INK; g.lineJoin = "round"; g.stroke();
-      g.fillStyle = "rgba(255,255,255,0.13)"; g.fill();
+      g.fillStyle = "rgba(8,14,22,0.6)"; g.fill();
+      g.fillStyle = "rgba(200,218,230,0.12)"; g.fill();
       if (k > 0) {
         g.save(); g.clip();
         g.fillStyle = typeof color === "function" ? color(i / n) : color;
         g.fillRect(x0, y, (sw + sk) * k, h);
-        g.fillStyle = "rgba(255,255,255,0.28)"; g.fillRect(x0, y, (sw + sk) * k, h * 0.38);
+        g.fillStyle = "rgba(255,255,255,0.14)"; g.fillRect(x0, y, (sw + sk) * k, h * 0.3);
         g.restore();
       }
     }
@@ -301,7 +302,7 @@ export class Hud {
     g.moveTo(-s * 0.55, -s * 0.8); g.lineTo(s * 0.1, -s * 0.8); g.lineTo(s * 0.75, 0); g.lineTo(s * 0.1, s * 0.8); g.lineTo(-s * 0.55, s * 0.8); g.lineTo(s * 0.1, 0);
     g.closePath();
     g.fillStyle = color; g.fill();
-    g.lineJoin = "round"; g.lineWidth = (lw || 2.5) * u; g.strokeStyle = INK; g.stroke();
+    g.lineJoin = "round"; g.lineWidth = (lw || 2.5) * 0.5 * u; g.strokeStyle = INK; g.stroke();
     g.restore();
   }
 
@@ -455,7 +456,7 @@ export class Hud {
     g.moveTo(sz * 0.75, 0); g.lineTo(-sz * 0.05, -sz * 0.62); g.lineTo(-sz * 0.05, -sz * 0.24); g.lineTo(-sz * 0.7, -sz * 0.24);
     g.lineTo(-sz * 0.7, sz * 0.24); g.lineTo(-sz * 0.05, sz * 0.24); g.lineTo(-sz * 0.05, sz * 0.62); g.closePath();
     g.fillStyle = color; g.fill();
-    g.lineJoin = "round"; g.lineWidth = 3 * u; g.strokeStyle = INK; g.stroke();
+    g.lineJoin = "round"; g.lineWidth = 1.4 * u; g.strokeStyle = INK; g.stroke();
     g.restore();
     // 거리: 화살표 바깥쪽 옆 (위아래를 가리킬 때는 옆으로, 좌우일 때는 아래로 비켜 화살표와 겹치지 않게)
     if (o.dist !== undefined && settings.hud.distance !== false) {
@@ -470,7 +471,7 @@ export class Hud {
     const e = this.edgePt(a, this._e || (this._e = {})), es = 13 * u;
     g.save(); g.translate(e.x, e.y); g.rotate(a);
     g.beginPath(); g.moveTo(es, 0); g.lineTo(-es * 0.7, -es * 0.85); g.lineTo(-es * 0.7, es * 0.85); g.closePath();
-    g.fillStyle = color; g.fill(); g.lineJoin = "round"; g.lineWidth = 2.5 * u; g.strokeStyle = INK; g.stroke();
+    g.fillStyle = color; g.fill(); g.lineJoin = "round"; g.lineWidth = 1.2 * u; g.strokeStyle = INK; g.stroke();
     g.restore();
     return s;
   }
@@ -569,7 +570,7 @@ export class Hud {
     const txt = value >= 99.5 || o.int ? value.toFixed(0) : value.toFixed(1);
     this.text(o.label, x0 + 10 * u, y0 + 11 * u, { size: 9, base: "middle", color: o.color });
     this.text(txt, x0 + w - 30 * u, y0 + 30 * u, { size: 19, align: "right", base: "middle", mono: true });
-    this.text(o.unit, x0 + w - 27 * u, y0 + 32 * u, { size: 10, base: "middle", color: HC.dim });
+    this.text(o.unit, x0 + w - 28 * u, y0 + 32 * u, { size: 9, base: "middle", color: HC.dim });
     if (trend !== undefined && Math.abs(trend) > 0.6) {
       const up = trend > 0;
       this.text(`${up ? "▲" : "▼"}${Math.abs(trend).toFixed(1)}`, x0 + w - 8 * u, y0 + 13 * u, { size: 9, align: "right", base: "middle", color: up ? HC.ok : HC.orange, mono: true });
@@ -746,7 +747,19 @@ export class Hud {
     g.moveTo(L.cx + 9 * u, L.cy); g.lineTo(L.cx + 22 * u, L.cy);
     g.moveTo(L.cx, L.cy - 9 * u); g.lineTo(L.cx, L.cy - 15 * u);
     g.moveTo(L.cx + 5 * u, L.cy); g.arc(L.cx, L.cy, 5 * u, 0, Math.PI * 2);
-    this.thin(HC.gold, 1.4 * u, 0.6);
+    this.thin("#d6e6ef", 1.3 * u, 0.7);
+  }
+
+  // 출발 숫자 3·2·1: 가는 고리가 1초에 한 바퀴 줄어든다 (f = 이 숫자에서 지난 시간 0~1)
+  count(n, x, y, f) {
+    const g = this.g, u = this.u, R = 62 * u, col = n === 1 ? "#ff9a4a" : "#dcebf3", a0 = -Math.PI / 2;
+    g.save(); g.lineCap = "butt";
+    g.beginPath(); g.arc(x, y, R, 0, Math.PI * 2); g.fillStyle = "rgba(8,14,22,0.34)"; g.fill(); g.lineWidth = 1 * u; g.strokeStyle = LINE; g.stroke();
+    g.beginPath(); for (let i = 0; i < 36; i++) { const a = i * Math.PI / 18, r1 = R + 5 * u, r2 = R + (i % 9 ? 9 : 14) * u; g.moveTo(x + Math.cos(a) * r1, y + Math.sin(a) * r1); g.lineTo(x + Math.cos(a) * r2, y + Math.sin(a) * r2); }
+    g.strokeStyle = "rgba(214,230,240,0.5)"; g.stroke();
+    g.beginPath(); g.arc(x, y, R - 5 * u, a0, a0 + Math.PI * 2 * (1 - clamp(f, 0, 1))); g.lineWidth = 3 * u; g.strokeStyle = col; g.stroke();
+    g.restore();
+    this.text(String(n), x, y + 3 * u, { size: 74, align: "center", base: "middle", color: col });
   }
 
   // 스킬 게이지 바: 체력바 바로 아래. 채워진 양 = 게이지, 눈금 = 발동에 필요한 양, 발동 중엔 남은 시간이 흰 띠로 줄어든다

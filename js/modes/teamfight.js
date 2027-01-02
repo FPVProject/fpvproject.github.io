@@ -512,7 +512,7 @@ export class TeamFightMode extends CombatMode {
     if (this.phase === "ready") {
       const n = Math.ceil(this.pt);
       h.text(`ROUND ${this.round}`, L.cx, h.H * 0.3, { size: 22, align: "center", color: "#ffd24a" });
-      if (n >= 1 && n <= 3) h.text(String(n), L.cx, h.H * 0.4, { size: 96, align: "center", base: "middle", color: n === 1 ? "#ff8a2a" : "#ffd24a" });
+      if (n >= 1 && n <= 3) h.count(n, L.cx, h.H * 0.42, n - this.pt);
     } else if ((this.phase === "between" || this.phase === "final") && this.banner) {
       const b = this.banner, col = b.win === 0 ? TEAM_CSS[0] : b.win === 1 ? TEAM_CSS[1] : "#cfd8e3";
       h.banner(`라운드 ${b.round} · ${b.win === 0 ? "청팀 승리" : b.win === 1 ? "홍팀 승리" : "무승부"}`, h.H * 0.3, col, 26);
